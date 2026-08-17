@@ -1,0 +1,1350 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Mini ILS | ESP32 Flight Guidance Dashboard</title>
+
+<style>
+
+* {
+    box-sizing: border-box;
+}
+
+body {
+    margin: 0;
+    font-family: Arial, Helvetica, sans-serif;
+    background: #07111f;
+    color: #e8f0f8;
+}
+
+header {
+    background: #0d1b2a;
+    border-bottom: 1px solid #24384d;
+    padding: 18px 28px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.logo {
+    font-size: 22px;
+    font-weight: bold;
+}
+
+.subtitle {
+    color: #8ea4b9;
+    font-size: 13px;
+    margin-top: 4px;
+}
+
+.live {
+    color: #54e38e;
+    font-weight: bold;
+}
+
+.container {
+    max-width: 1500px;
+    margin: auto;
+    padding: 20px;
+}
+
+.grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 15px;
+}
+
+.card {
+    background: #0d1b2a;
+    border: 1px solid #24384d;
+    border-radius: 12px;
+    padding: 18px;
+}
+
+.card h3 {
+    margin: 0 0 12px;
+    font-size: 15px;
+    color: #a9bdd0;
+}
+
+.value {
+    font-size: 30px;
+    font-weight: bold;
+}
+
+.unit {
+    color: #8ea4b9;
+    font-size: 13px;
+}
+
+.status {
+    display: inline-block;
+    padding: 5px 10px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+.connected {
+    background: #123d2a;
+    color: #54e38e;
+}
+
+.warning {
+    background: #453b12;
+    color: #ffd34e;
+}
+
+.danger {
+    background: #461c23;
+    color: #ff6878;
+}
+
+.section-title {
+    margin: 28px 0 12px;
+    font-size: 18px;
+}
+
+.nodes {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 15px;
+}
+
+.node {
+    position: relative;
+}
+
+.node-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.node-name {
+    font-size: 19px;
+    font-weight: bold;
+}
+
+.rssi {
+    font-size: 28px;
+    font-weight: bold;
+    margin-top: 15px;
+}
+
+.bar {
+    height: 9px;
+    background: #1c2d3f;
+    border-radius: 8px;
+    margin-top: 10px;
+    overflow: hidden;
+}
+
+.bar-fill {
+    height: 100%;
+    width: 60%;
+    background: #4fd1ff;
+    transition: width .5s;
+}
+
+.details {
+    margin-top: 14px;
+    font-size: 13px;
+    line-height: 1.8;
+    color: #9eb2c5;
+}
+
+.main-grid {
+    display: grid;
+    grid-template-columns: 1.3fr 1fr;
+    gap: 15px;
+    margin-top: 15px;
+}
+
+.chart-card {
+    min-height: 350px;
+}
+
+canvas {
+    width: 100%;
+    height: 280px;
+}
+
+.ils {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 15px;
+}
+
+.angle {
+    font-size: 34px;
+    font-weight: bold;
+}
+
+.big-status {
+    text-align: center;
+    padding: 25px;
+    border-radius: 12px;
+    background: #123d2a;
+    color: #54e38e;
+    font-size: 27px;
+    font-weight: bold;
+}
+
+.runway {
+    position: relative;
+    height: 380px;
+    background:
+        linear-gradient(
+            90deg,
+            #172333 0%,
+            #172333 30%,
+            #273747 30%,
+            #273747 70%,
+            #172333 70%
+        );
+    overflow: hidden;
+    border-radius: 12px;
+}
+
+.runway-line {
+    position: absolute;
+    left: 50%;
+    top: 0;
+    width: 5px;
+    height: 100%;
+    transform: translateX(-50%);
+    background: repeating-linear-gradient(
+        to bottom,
+        white 0px,
+        white 35px,
+        transparent 35px,
+        transparent 70px
+    );
+}
+
+.runway-left,
+.runway-right {
+    position: absolute;
+    top: 0;
+    height: 100%;
+    width: 3px;
+    background: #f5f5f5;
+}
+
+.runway-left {
+    left: 30%;
+}
+
+.runway-right {
+    right: 30%;
+}
+
+.aircraft {
+    position: absolute;
+    width: 70px;
+    height: 28px;
+    background: #f1f5f9;
+    border-radius: 50%;
+    left: 50%;
+    top: 45%;
+    transform: translate(-50%, -50%);
+    transition: all .8s;
+}
+
+.aircraft:before {
+    content: "";
+    position: absolute;
+    width: 100px;
+    height: 8px;
+    background: #f1f5f9;
+    left: -15px;
+    top: 10px;
+    border-radius: 8px;
+}
+
+.aircraft:after {
+    content: "";
+    position: absolute;
+    width: 20px;
+    height: 45px;
+    background: #f1f5f9;
+    left: 25px;
+    top: -8px;
+    border-radius: 8px;
+}
+
+.runway-label {
+    position: absolute;
+    bottom: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-weight: bold;
+    font-size: 22px;
+}
+
+.metrics {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+}
+
+.metric {
+    background: #101f30;
+    padding: 14px;
+    border-radius: 10px;
+}
+
+.metric-name {
+    color: #8fa6bb;
+    font-size: 12px;
+}
+
+.metric-value {
+    font-size: 22px;
+    margin-top: 5px;
+    font-weight: bold;
+}
+
+footer {
+    margin-top: 30px;
+    padding: 20px;
+    text-align: center;
+    color: #72869a;
+    border-top: 1px solid #24384d;
+    font-size: 12px;
+}
+
+@media(max-width: 1000px) {
+
+    .grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .nodes {
+        grid-template-columns: 1fr;
+    }
+
+    .main-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media(max-width: 600px) {
+
+    .grid,
+    .metrics,
+    .ils {
+        grid-template-columns: 1fr;
+    }
+
+    header {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 10px;
+    }
+}
+
+</style>
+</head>
+
+<body>
+
+<header>
+
+    <div>
+        <div class="logo">
+            ✈ MINI ILS | ESP32 FLIGHT GUIDANCE
+        </div>
+
+        <div class="subtitle">
+            Real-time Instrument Landing System Monitoring Dashboard
+        </div>
+    </div>
+
+    <div class="live">
+        ● LIVE SIMULATION
+    </div>
+
+</header>
+
+
+<div class="container">
+
+
+<!-- ================================================= -->
+<!-- TOP METRICS -->
+<!-- ================================================= -->
+
+<div class="grid">
+
+    <div class="card">
+        <h3>Aircraft Distance</h3>
+        <div class="value">
+            <span id="distance">4.82</span>
+        </div>
+        <div class="unit">km from runway threshold</div>
+    </div>
+
+
+    <div class="card">
+        <h3>Altitude</h3>
+        <div class="value">
+            <span id="altitude">820</span>
+        </div>
+        <div class="unit">ft AGL</div>
+    </div>
+
+
+    <div class="card">
+        <h3>Ground Speed</h3>
+        <div class="value">
+            <span id="speed">142</span>
+        </div>
+        <div class="unit">knots</div>
+    </div>
+
+
+    <div class="card">
+        <h3>Aircraft Status</h3>
+
+        <div id="overallStatus"
+             class="status connected">
+            APPROACH STABLE
+        </div>
+
+        <div class="unit" style="margin-top:12px;">
+            Last update:
+            <span id="time">--:--:--</span>
+        </div>
+    </div>
+
+</div>
+
+
+<!-- ================================================= -->
+<!-- ESP32 NODES -->
+<!-- ================================================= -->
+
+<div class="section-title">
+    ESP32 SENSOR NETWORK
+</div>
+
+
+<div class="nodes">
+
+
+    <!-- LEFT -->
+
+    <div class="card node">
+
+        <div class="node-header">
+
+            <div class="node-name">
+                ESP32 — LEFT
+            </div>
+
+            <span class="status connected">
+                CONNECTED
+            </span>
+
+        </div>
+
+        <div class="rssi">
+            <span id="leftRSSI">-61</span>
+            dBm
+        </div>
+
+        <div class="bar">
+            <div id="leftBar"
+                 class="bar-fill">
+            </div>
+        </div>
+
+        <div class="details">
+
+            IP:
+            <b>192.168.1.101</b><br>
+
+            Distance:
+            <b id="leftDistance">18.4 m</b><br>
+
+            Signal quality:
+            <b id="leftQuality">GOOD</b>
+
+        </div>
+
+    </div>
+
+
+    <!-- CENTER -->
+
+    <div class="card node">
+
+        <div class="node-header">
+
+            <div class="node-name">
+                ESP32 — CENTER
+            </div>
+
+            <span class="status connected">
+                CONNECTED
+            </span>
+
+        </div>
+
+        <div class="rssi">
+
+            <span id="centerRSSI">
+                -48
+            </span>
+            dBm
+
+        </div>
+
+        <div class="bar">
+
+            <div id="centerBar"
+                 class="bar-fill">
+            </div>
+
+        </div>
+
+        <div class="details">
+
+            IP:
+            <b>192.168.1.102</b><br>
+
+            Distance:
+            <b id="centerDistance">12.2 m</b><br>
+
+            Signal quality:
+            <b id="centerQuality">EXCELLENT</b>
+
+        </div>
+
+    </div>
+
+
+    <!-- RIGHT -->
+
+    <div class="card node">
+
+        <div class="node-header">
+
+            <div class="node-name">
+                ESP32 — RIGHT
+            </div>
+
+            <span class="status connected">
+                CONNECTED
+            </span>
+
+        </div>
+
+        <div class="rssi">
+
+            <span id="rightRSSI">
+                -65
+            </span>
+            dBm
+
+        </div>
+
+        <div class="bar">
+
+            <div id="rightBar"
+                 class="bar-fill">
+            </div>
+
+        </div>
+
+        <div class="details">
+
+            IP:
+            <b>192.168.1.103</b><br>
+
+            Distance:
+            <b id="rightDistance">20.1 m</b><br>
+
+            Signal quality:
+            <b id="rightQuality">GOOD</b>
+
+        </div>
+
+    </div>
+
+
+</div>
+
+
+<!-- ================================================= -->
+<!-- MAIN SECTION -->
+<!-- ================================================= -->
+
+<div class="main-grid">
+
+
+    <!-- RSSI GRAPH -->
+
+    <div class="card chart-card">
+
+        <h3>
+            Real-Time RSSI Monitoring
+        </h3>
+
+        <canvas id="rssiChart"></canvas>
+
+    </div>
+
+
+    <!-- RUNWAY VISUALIZATION -->
+
+    <div class="card">
+
+        <h3>
+            Aircraft Alignment
+        </h3>
+
+        <div class="runway">
+
+            <div class="runway-left"></div>
+
+            <div class="runway-right"></div>
+
+            <div class="runway-line"></div>
+
+            <div id="aircraft"
+                 class="aircraft">
+            </div>
+
+            <div class="runway-label">
+                RWY 27
+            </div>
+
+        </div>
+
+    </div>
+
+</div>
+
+
+<!-- ================================================= -->
+<!-- ILS ANGLES -->
+<!-- ================================================= -->
+
+<div class="section-title">
+    ILS GUIDANCE PARAMETERS
+</div>
+
+
+<div class="ils">
+
+
+    <div class="card">
+
+        <h3>
+            Localizer
+        </h3>
+
+        <div class="angle">
+            <span id="localizer">
+                +0.8
+            </span>°
+        </div>
+
+        <div class="unit">
+            Lateral deviation
+        </div>
+
+        <div class="bar"
+             style="margin-top:20px;">
+
+            <div id="localizerBar"
+                 class="bar-fill">
+            </div>
+
+        </div>
+
+    </div>
+
+
+    <div class="card">
+
+        <h3>
+            Glide Slope
+        </h3>
+
+        <div class="angle">
+            <span id="glide">
+                +0.2
+            </span>°
+        </div>
+
+        <div class="unit">
+            Vertical deviation
+        </div>
+
+        <div class="bar"
+             style="margin-top:20px;">
+
+            <div id="glideBar"
+                 class="bar-fill">
+            </div>
+
+        </div>
+
+    </div>
+
+
+</div>
+
+
+<!-- ================================================= -->
+<!-- GUIDANCE STATUS -->
+<!-- ================================================= -->
+
+<div class="section-title">
+    GUIDANCE DECISION
+</div>
+
+
+<div id="guidance"
+     class="big-status">
+
+    ✓ ON LOCALIZER
+
+</div>
+
+
+<!-- ================================================= -->
+<!-- DETAILED METRICS -->
+<!-- ================================================= -->
+
+<div class="section-title">
+    FLIGHT TELEMETRY
+</div>
+
+
+<div class="metrics">
+
+
+    <div class="metric">
+
+        <div class="metric-name">
+            L-R RSSI DIFFERENCE
+        </div>
+
+        <div class="metric-value">
+            <span id="difference">
+                +4
+            </span> dB
+        </div>
+
+    </div>
+
+
+    <div class="metric">
+
+        <div class="metric-name">
+            Localizer Error
+        </div>
+
+        <div class="metric-value">
+
+            <span id="localError">
+                0.8
+            </span>°
+
+        </div>
+
+    </div>
+
+
+    <div class="metric">
+
+        <div class="metric-name">
+            Glide Path Error
+        </div>
+
+        <div class="metric-value">
+
+            <span id="glideError">
+                0.2
+            </span>°
+
+        </div>
+
+    </div>
+
+
+    <div class="metric">
+
+        <div class="metric-name">
+            Vertical Speed
+        </div>
+
+        <div class="metric-value">
+
+            <span id="verticalSpeed">
+                -620
+            </span>
+
+            ft/min
+
+        </div>
+
+    </div>
+
+
+    <div class="metric">
+
+        <div class="metric-name">
+            Heading
+        </div>
+
+        <div class="metric-value">
+
+            <span id="heading">
+                271
+            </span>°
+
+        </div>
+
+    </div>
+
+
+    <div class="metric">
+
+        <div class="metric-name">
+            Runway Bearing
+        </div>
+
+        <div class="metric-value">
+
+            270°
+
+        </div>
+
+    </div>
+
+
+</div>
+
+
+</div>
+
+
+<footer>
+
+    MINI ILS — ESP32 Flight Guidance System |
+    Demonstration Dashboard |
+    <span id="footerTime"></span>
+
+</footer>
+
+
+<script>
+
+/* =====================================================
+   FAKE DATA ENGINE
+===================================================== */
+
+let leftRSSI = -61;
+let centerRSSI = -48;
+let rightRSSI = -65;
+
+let distance = 4.82;
+let altitude = 820;
+let speed = 142;
+
+let localizer = 0.8;
+let glide = 0.2;
+
+
+/* =====================================================
+   CANVAS
+===================================================== */
+
+const canvas =
+    document.getElementById("rssiChart");
+
+const ctx =
+    canvas.getContext("2d");
+
+let history = [];
+
+for(let i = 0; i < 40; i++){
+
+    history.push({
+
+        left: leftRSSI + (Math.random()*6-3),
+
+        center: centerRSSI + (Math.random()*6-3),
+
+        right: rightRSSI + (Math.random()*6-3)
+
+    });
+
+}
+
+
+/* =====================================================
+   CHART
+===================================================== */
+
+function drawChart(){
+
+    const width =
+        canvas.clientWidth;
+
+    const height =
+        canvas.clientHeight;
+
+    canvas.width = width * devicePixelRatio;
+
+    canvas.height = height * devicePixelRatio;
+
+    ctx.scale(
+        devicePixelRatio,
+        devicePixelRatio
+    );
+
+    ctx.clearRect(
+        0,
+        0,
+        width,
+        height
+    );
+
+
+    // Grid
+
+    ctx.strokeStyle =
+        "#24384d";
+
+    ctx.lineWidth = 1;
+
+    for(let i=0;i<5;i++){
+
+        const y =
+            30 + i * ((height-60)/4);
+
+        ctx.beginPath();
+
+        ctx.moveTo(40,y);
+
+        ctx.lineTo(width-15,y);
+
+        ctx.stroke();
+
+    }
+
+
+    // Labels
+
+    ctx.fillStyle =
+        "#71879a";
+
+    ctx.font =
+        "11px Arial";
+
+    for(let i=0;i<5;i++){
+
+        const value =
+            -30 - i*15;
+
+        const y =
+            34 + i*((height-60)/4);
+
+        ctx.fillText(
+            value + " dBm",
+            3,
+            y
+        );
+
+    }
+
+
+    function plot(key){
+
+        ctx.beginPath();
+
+        history.forEach((p,i)=>{
+
+            const x =
+                45 +
+                i*((width-65)/(history.length-1));
+
+            const y =
+                30 +
+                ((-30-p[key])/60) *
+                (height-60);
+
+            if(i===0)
+                ctx.moveTo(x,y);
+            else
+                ctx.lineTo(x,y);
+
+        });
+
+        ctx.strokeStyle =
+            key==="left"
+            ? "#4fd1ff"
+            : key==="center"
+            ? "#54e38e"
+            : "#ff6878";
+
+        ctx.lineWidth = 2;
+
+        ctx.stroke();
+
+    }
+
+
+    plot("left");
+    plot("center");
+    plot("right");
+
+}
+
+
+/* =====================================================
+   SIGNAL BAR
+===================================================== */
+
+function signalPercent(rssi){
+
+    return Math.max(
+        5,
+        Math.min(
+            100,
+            ((rssi+100)/70)*100
+        )
+    );
+
+}
+
+
+/* =====================================================
+   UPDATE DASHBOARD
+===================================================== */
+
+function updateDashboard(){
+
+    // Random RSSI variation
+
+    leftRSSI +=
+        (Math.random()*4-2);
+
+    centerRSSI +=
+        (Math.random()*3-1.5);
+
+    rightRSSI +=
+        (Math.random()*4-2);
+
+
+    leftRSSI =
+        Math.round(leftRSSI);
+
+    centerRSSI =
+        Math.round(centerRSSI);
+
+    rightRSSI =
+        Math.round(rightRSSI);
+
+
+    // Distance
+
+    distance -=
+        0.005;
+
+    if(distance < 1)
+        distance = 4.82;
+
+
+    altitude -=
+        1.5;
+
+    if(altitude < 200)
+        altitude = 820;
+
+
+    speed +=
+        (Math.random()*4-2);
+
+
+    // Localizer
+
+    localizer =
+        (leftRSSI-rightRSSI)/5;
+
+
+    localizer =
+        Math.max(
+            -5,
+            Math.min(
+                5,
+                localizer
+            )
+        );
+
+
+    // Glide slope
+
+    glide =
+        (altitude/1000 - 0.8)*1.5;
+
+    glide =
+        Math.max(
+            -3,
+            Math.min(
+                3,
+                glide
+            )
+        );
+
+
+    // Update values
+
+    document.getElementById(
+        "leftRSSI"
+    ).textContent =
+        leftRSSI;
+
+    document.getElementById(
+        "centerRSSI"
+    ).textContent =
+        centerRSSI;
+
+    document.getElementById(
+        "rightRSSI"
+    ).textContent =
+        rightRSSI;
+
+
+    document.getElementById(
+        "leftBar"
+    ).style.width =
+        signalPercent(leftRSSI)+"%";
+
+
+    document.getElementById(
+        "centerBar"
+    ).style.width =
+        signalPercent(centerRSSI)+"%";
+
+
+    document.getElementById(
+        "rightBar"
+    ).style.width =
+        signalPercent(rightRSSI)+"%";
+
+
+    document.getElementById(
+        "distance"
+    ).textContent =
+        distance.toFixed(2);
+
+
+    document.getElementById(
+        "altitude"
+    ).textContent =
+        Math.round(altitude);
+
+
+    document.getElementById(
+        "speed"
+    ).textContent =
+        Math.round(speed);
+
+
+    document.getElementById(
+        "localizer"
+    ).textContent =
+        localizer.toFixed(2);
+
+
+    document.getElementById(
+        "localError"
+    ).textContent =
+        Math.abs(localizer).toFixed(2);
+
+
+    document.getElementById(
+        "glide"
+    ).textContent =
+        glide.toFixed(2);
+
+
+    document.getElementById(
+        "glideError"
+    ).textContent =
+        Math.abs(glide).toFixed(2);
+
+
+    const difference =
+        leftRSSI-rightRSSI;
+
+
+    document.getElementById(
+        "difference"
+    ).textContent =
+        difference > 0
+        ? "+"+difference
+        : difference;
+
+
+    document.getElementById(
+        "verticalSpeed"
+    ).textContent =
+        Math.round(
+            -500 +
+            (Math.random()*100-50)
+        );
+
+
+    document.getElementById(
+        "heading"
+    ).textContent =
+        Math.round(
+            270 +
+            (Math.random()*4-2)
+        );
+
+
+    // Aircraft movement
+
+    const aircraft =
+        document.getElementById(
+            "aircraft"
+        );
+
+
+    const aircraftX =
+        50 +
+        localizer*4;
+
+
+    aircraft.style.left =
+        aircraftX+"%";
+
+
+    // Guidance
+
+    const guidance =
+        document.getElementById(
+            "guidance"
+        );
+
+
+    if(
+        Math.abs(localizer) < 1 &&
+        Math.abs(glide) < 0.5
+    ){
+
+        guidance.textContent =
+            "✓ ON LOCALIZER + GLIDE PATH";
+
+        guidance.style.background =
+            "#123d2a";
+
+        guidance.style.color =
+            "#54e38e";
+
+    }
+
+    else if(
+        Math.abs(localizer) < 2
+    ){
+
+        guidance.textContent =
+            "⚠ MINOR DEVIATION";
+
+        guidance.style.background =
+            "#453b12";
+
+        guidance.style.color =
+            "#ffd34e";
+
+    }
+
+    else{
+
+        guidance.textContent =
+            "✕ CORRECT HEADING";
+
+        guidance.style.background =
+            "#461c23";
+
+        guidance.style.color =
+            "#ff6878";
+
+    }
+
+
+    // History
+
+    history.push({
+
+        left:leftRSSI,
+
+        center:centerRSSI,
+
+        right:rightRSSI
+
+    });
+
+
+    if(history.length > 40)
+        history.shift();
+
+
+    drawChart();
+
+
+    // Time
+
+    const now =
+        new Date();
+
+    const time =
+        now.toLocaleTimeString();
+
+
+    document.getElementById(
+        "time"
+    ).textContent =
+        time;
+
+
+    document.getElementById(
+        "footerTime"
+    ).textContent =
+        time;
+
+}
+
+
+/* =====================================================
+   START
+===================================================== */
+
+window.addEventListener(
+    "resize",
+    drawChart
+);
+
+drawChart();
+
+setInterval(
+    updateDashboard,
+    1000
+);
+
+</script>
+
+</body>
+</html>
